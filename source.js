@@ -28,7 +28,7 @@ const reconcileChildren = (parentDom, oldChildren, newChildren) => {
 
   const maxLength = Math.max(oldChildren.length, newChildren.length);
 
-  for (let i = 0; i < maxLength; i++) {
+  for (let i = maxLength - 1; i >= 0; i--) {
     reconcile(
       parentDom,
       oldChildren[i] ?? null,
@@ -42,13 +42,12 @@ const reconcileChildren = (parentDom, oldChildren, newChildren) => {
 
 const updateProps = (dom, oldProps, newProps) => {
   Object.entries(oldProps).forEach(([key, value]) => {
-    if (key === "children") {
-      return reconcileChildren(dom, value, newProps.children);
-    }
+    if (key === "children") return;
     if (!(key in newProps)) {
       dom.removeAttribute(key)
     }
     else if (newProps[key] !== value) {
+      dom.removeEventListener(dom[key], value)
       dom[key] = newProps[key]
     }
   })
@@ -60,18 +59,40 @@ const updateProps = (dom, oldProps, newProps) => {
   return newProps
 };
 
+const resolveElement = (element) => {
+  if (typeof element === "string" || typeof element === "number") return element
+
+  if (typeof element.type === "function") return resolveElement(element.type(element.props))
+
+  return {
+    ...element,
+    props: {
+      ...element.props,
+      children: [...element.children.map(resolveElement)]
+    }
+  }
+}
+
 const reconcile = (parentDom, currentElement, newElement, index) => {
   if (currentElement === null && newElement === null) {
     return null;
   }
 
+  if (typeof newElement.type === "function") newElement = resolveElement(newElement)
+
   if (currentElement === null) {
     if (typeof newElement === "string" || typeof newElement === "number") {
       const dom = document.createTextNode(newElement);
-      parentDom.appendChild(dom);
+      parentDom.insertBefore(
+        dom,
+        parentDom.childNodes[index] ?? null
+      );
     } else {
       const dom = createDom(newElement);
-      parentDom.appendChild(dom);
+      parentDom.insertBefore(
+        dom,
+        parentDom.childNodes[index] ?? null
+      );
     }
     return newElement
   }
@@ -99,20 +120,22 @@ const reconcile = (parentDom, currentElement, newElement, index) => {
     return newElement
   }
 
-  updateProps(createDom, currentElement.props, newElement.props)
+  reconcileChildren(currentDom, currentElement.props.children ?? [], newElement.props.children ?? [])
+
+  updateProps(currentDom, currentElement.props, newElement.props)
 
   return newElement
 };
 
-let currentElement = null;
 
+let currentElement = null;
 const render = (element, container) => {
   if (typeof element.type === "function") {
     element = element.type(element.props);
     return render(element, container);
   }
 
-  currentElement = reconcile(container, currentElement, element);
+  currentElement = reconcile(container, currentElement, element, 0);
 };
 
 function Welcome() {
