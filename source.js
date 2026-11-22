@@ -7,9 +7,6 @@ const createDom = (element) => {
     return document.createTextNode(element);
   }
 
-  if (typeof element.type === "function") {
-    return createDom(element.type(element.props));
-  }
   const dom = document.createElement(element.type);
 
   Object.entries(element.props).forEach(([key, value]) => {
@@ -78,8 +75,6 @@ const reconcile = (parentDom, currentElement, newElement, index) => {
     return null;
   }
 
-  if (typeof newElement.type === "function") newElement = resolveElement(newElement)
-
   if (currentElement === null) {
     if (typeof newElement === "string" || typeof newElement === "number") {
       const dom = document.createTextNode(newElement);
@@ -130,12 +125,9 @@ const reconcile = (parentDom, currentElement, newElement, index) => {
 
 let currentElement = null;
 const render = (element, container) => {
-  if (typeof element.type === "function") {
-    element = element.type(element.props);
-    return render(element, container);
-  }
+  const resolvedElement = resolveElement(element);
 
-  currentElement = reconcile(container, currentElement, element, 0);
+  currentElement = reconcile(container, currentElement, resolvedElement, 0);
 };
 
 function Welcome() {
