@@ -2,8 +2,12 @@ const createElement = (type, props, ...children) => {
   return { type, props: { ...props, children } };
 };
 
+const isTextElement = (element) => {
+  return typeof element === "string" || typeof element === "number"
+}
+
 const createDom = (element) => {
-  if (typeof element === "string" || typeof element === "number") {
+  if (isTextElement(element)) {
     return document.createTextNode(element);
   }
 
@@ -57,7 +61,7 @@ const updateProps = (dom, oldProps, newProps) => {
 };
 
 const resolveElement = (element) => {
-  if (typeof element === "string" || typeof element === "number") return element
+  if (isTextElement(element)) return element
 
   if (typeof element.type === "function") return resolveElement(element.type(element.props))
 
@@ -65,7 +69,7 @@ const resolveElement = (element) => {
     ...element,
     props: {
       ...element.props,
-      children: [...element.children.map(resolveElement)]
+      children: [...element.props.children.map(resolveElement)]
     }
   }
 }
@@ -76,7 +80,7 @@ const reconcile = (parentDom, currentElement, newElement, index) => {
   }
 
   if (currentElement === null) {
-    if (typeof newElement === "string" || typeof newElement === "number") {
+    if (isTextElement(newElement)) {
       const dom = document.createTextNode(newElement);
       parentDom.insertBefore(
         dom,
@@ -98,14 +102,23 @@ const reconcile = (parentDom, currentElement, newElement, index) => {
     parentDom.removeChild(currentDom);
     return newElement
   }
-
-  if (
-    (typeof currentElement === "string" ||
-      typeof currentElement === "number") &&
-    (typeof newElement === "string" ||
-      typeof newElement === "number")
-  ) {
+  if (isTextElement(currentElement) && isTextElement(newElement)) {
     currentDom.textContent = newElement;
+    return newElement
+  }
+
+  if (isTextElement(currentElement)) {
+    const dom = createDom(newElement);
+    parentDom.replaceChild(
+      dom,
+      currentDom
+    );
+    return newElement
+  }
+
+  if (isTextElement(newElement)) {
+    const dom = document.createTextNode(newElement);
+    parentDom.replaceChild(dom, currentDom)
     return newElement
   }
 
