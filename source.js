@@ -6,6 +6,23 @@ const isTextElement = (element) => {
   return typeof element === "string" || typeof element === "number"
 }
 
+const isEventProp = (key) => key.startsWith("on");
+
+const handleProps = (key, value, dom, oldValue) => {
+  if (isEventProp(key)) {
+    const eventName = key.slice(2).toLowerCase();
+    if (oldValue) {
+      dom.removeEventListener(eventName, oldValue);
+    }
+    if (value) {
+      dom.addEventListener(eventName, value);
+    }
+
+  } else {
+    dom[key] = value;
+  }
+}
+
 const createDom = (element) => {
   if (isTextElement(element)) {
     return document.createTextNode(element);
@@ -16,17 +33,13 @@ const createDom = (element) => {
   Object.entries(element.props).forEach(([key, value]) => {
     if (key === "children")
       value.forEach((child) => dom.appendChild(createDom(child)));
-    else if (key.startsWith("on") && typeof value === "function") {
-      const eventName = key.slice(2).toLowerCase();
-      dom.addEventListener(eventName, value);
-    } else dom[key] = value;
+    else handleProps(key, value, dom)
   });
 
   return dom;
 };
 
 const reconcileChildren = (parentDom, oldChildren, newChildren) => {
-
   const maxLength = Math.max(oldChildren.length, newChildren.length);
 
   for (let i = maxLength - 1; i >= 0; i--) {
@@ -40,21 +53,21 @@ const reconcileChildren = (parentDom, oldChildren, newChildren) => {
   return newChildren;
 };
 
-
 const updateProps = (dom, oldProps, newProps) => {
   Object.entries(oldProps).forEach(([key, value]) => {
     if (key === "children") return;
+
     if (!(key in newProps)) {
-      dom.removeAttribute(key)
+      if (typeof value === "function" && isEventProp(key)) dom.removeEventListener(dom[key], value)
+      else dom.removeAttribute(key)
     }
     else if (newProps[key] !== value) {
-      dom.removeEventListener(dom[key], value)
-      dom[key] = newProps[key]
+      handleProps(key, newProps[key], dom, value)
     }
   })
-  Object.keys(newProps).forEach(key => {
+  Object.entries(newProps).forEach(([key, value]) => {
     if (!(key in oldProps)) {
-      dom[key] = newProps[key]
+      handleProps(key, value, dom)
     }
   })
   return newProps
@@ -75,24 +88,15 @@ const resolveElement = (element) => {
 }
 
 const reconcile = (parentDom, currentElement, newElement, index) => {
-  if (currentElement === null && newElement === null) {
-    return null;
-  }
-
   if (currentElement === null) {
-    if (isTextElement(newElement)) {
-      const dom = document.createTextNode(newElement);
-      parentDom.insertBefore(
-        dom,
-        parentDom.childNodes[index] ?? null
-      );
-    } else {
-      const dom = createDom(newElement);
-      parentDom.insertBefore(
-        dom,
-        parentDom.childNodes[index] ?? null
-      );
-    }
+    if (newElement === null) return null
+
+    const dom = isTextElement(newElement) ? document.createTextNode(newElement) : createDom(newElement)
+
+    parentDom.insertBefore(
+      dom,
+      parentDom.childNodes[index] ?? null
+    );
     return newElement
   }
 
@@ -102,6 +106,7 @@ const reconcile = (parentDom, currentElement, newElement, index) => {
     parentDom.removeChild(currentDom);
     return newElement
   }
+
   if (isTextElement(currentElement) && isTextElement(newElement)) {
     currentDom.textContent = newElement;
     return newElement
@@ -143,20 +148,23 @@ const render = (element, container) => {
   currentElement = reconcile(container, currentElement, resolvedElement, 0);
 };
 
-function Welcome() {
-  return createElement("h1", null, "welcome");
-}
+let toggle = true;
 
-function App() {
-  console.log("App executed");
-
+const App = () => {
   return createElement(
-    "div",
-    null,
-    createElement(Welcome, null),
-    createElement("p", null, "hello"),
+    "button",
+    {
+      id: "my-button",
+      className: toggle ? "red" : "blue",
+      onClick: () => {
+        console.log("Clicked");
+        toggle = !toggle;
+        render(createElement(App, null), react);
+      }
+    },
+    toggle ? "ON" : "OFF"
   );
-}
+};
 
 const react = document.getElementById("react");
 
