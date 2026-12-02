@@ -53,13 +53,18 @@ const reconcileChildren = (parentDom, oldChildren, newChildren) => {
   return newChildren;
 };
 
+// const mapOldChildren = (oldChildren) => {
+//   const oldChildrenMap = new Map();
+//   oldChildren.forEach((_, index) => { if (!'key' in child) oldChildrenMap.set('key', index) })
+//   return oldChildrenMap
+// }
+
 const updateProps = (dom, oldProps, newProps) => {
   Object.entries(oldProps).forEach(([key, value]) => {
     if (key === "children") return;
 
     if (!(key in newProps)) {
-      if (typeof value === "function" && isEventProp(key)) dom.removeEventListener(dom[key], value)
-      else dom.removeAttribute(key)
+      handleProps(key, null, dom, value);
     }
     else if (newProps[key] !== value) {
       handleProps(key, newProps[key], dom, value)
@@ -148,23 +153,21 @@ const render = (element, container) => {
   currentElement = reconcile(container, currentElement, resolvedElement, 0);
 };
 
-let toggle = true;
+let count = 0;
 
-const App = () => {
-  return createElement(
+const App = () =>
+  createElement(
     "button",
     {
-      id: "my-button",
-      className: toggle ? "red" : "blue",
       onClick: () => {
-        console.log("Clicked");
-        toggle = !toggle;
+        count++;
+        console.log(count);
+
         render(createElement(App, null), react);
       }
     },
-    toggle ? "ON" : "OFF"
+    "Click me"
   );
-};
 
 const react = document.getElementById("react");
 
