@@ -42,16 +42,19 @@ const createDom = (element) => {
 const reconcileChildren = (parentDom, oldChildren, newChildren) => {
   const oldDoms = Array.from(parentDom.childNodes);
   const mapChildren = mapOldChildren(oldChildren);
+  let nextDom = null;
 
   for (let i = newChildren.length - 1; i >= 0; i--) {
     const oldIndex = findOldIndex(newChildren[i], mapChildren);
-    reconcile(
+    const currentDom = reconcile(
       parentDom,
       oldIndex !== -1 ? oldChildren[oldIndex] : null,
       newChildren[i],
-      i,
-      oldIndex !== -1 ? oldDoms[oldIndex] : null
+      oldIndex !== -1 ? oldDoms[oldIndex] : null,
+      nextDom
     );
+
+    nextDom = currentDom;
   }
   return newChildren;
 };
@@ -109,16 +112,14 @@ const resolveElement = (element) => {
   };
 };
 
-const moveDom = (parentDom, dom, index) => {
-  const referenceDom = parentDom.childNodes[index] ?? null;
-
-  if (referenceDom !== dom) {
-    parentDom.insertBefore(dom, referenceDom);
+const moveDom = (parentDom, dom, nextDom) => {
+  if (nextDom !== dom) {
+    parentDom.insertBefore(dom, nextDom);
   }
 };
 
 
-const reconcile = (parentDom, currentElement, newElement, index, currentDom) => {
+const reconcile = (parentDom, currentElement, newElement, currentDom, nextDom) => {
   if (currentElement === null) {
     if (newElement === null) return null;
 
@@ -126,36 +127,36 @@ const reconcile = (parentDom, currentElement, newElement, index, currentDom) => 
       ? document.createTextNode(newElement)
       : createDom(newElement);
 
-    parentDom.insertBefore(dom, parentDom.childNodes[index] ?? null);
-    return newElement;
+    parentDom.insertBefore(dom, nextDom ?? null);
+    return dom;
   }
 
   if (newElement === null) {
     parentDom.removeChild(currentDom);
-    return newElement;
+    return nextDom;
   }
 
   if (isTextElement(currentElement) && isTextElement(newElement)) {
     currentDom.textContent = newElement;
-    return newElement;
+    return currentDom;
   }
 
   if (isTextElement(currentElement)) {
     const dom = createDom(newElement);
     parentDom.replaceChild(dom, currentDom);
-    return newElement;
+    return dom;
   }
 
   if (isTextElement(newElement)) {
     const dom = document.createTextNode(newElement);
     parentDom.replaceChild(dom, currentDom);
-    return newElement;
+    return dom;
   }
 
   if (currentElement.type !== newElement.type) {
     const dom = createDom(newElement);
     parentDom.replaceChild(dom, currentDom);
-    return newElement;
+    return dom;
   }
 
   reconcileChildren(
@@ -166,16 +167,16 @@ const reconcile = (parentDom, currentElement, newElement, index, currentDom) => 
 
   updateProps(currentDom, currentElement.props, newElement.props);
 
-  moveDom(parentDom, currentDom, index);
+  moveDom(parentDom, currentDom, nextDom);
 
-  return newElement;
+  return currentDom;
 };
 
 let currentElement = null;
 const render = (element, container) => {
   const resolvedElement = resolveElement(element);
 
-  currentElement = reconcile(container, currentElement, resolvedElement, 0, null);
+  currentElement = reconcile(container, currentElement, resolvedElement, null, null);
 };
 
 let reversed = false;
