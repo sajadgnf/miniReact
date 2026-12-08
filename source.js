@@ -42,18 +42,22 @@ const createDom = (element) => {
 const reconcileChildren = (parentDom, oldChildren, newChildren) => {
   const oldDoms = Array.from(parentDom.childNodes);
   const mapChildren = mapOldChildren(oldChildren);
+  const usedOldIndexes = new Set()
   let nextDom = null;
 
   for (let i = newChildren.length - 1; i >= 0; i--) {
-    const oldIndex = findOldIndex(newChildren[i], mapChildren);
+    const oldIndex = findOldIndex(newChildren[i], i, oldChildren, mapChildren);
+    const isOldIndexExist = oldIndex !== -1 && !usedOldIndexes.has(oldIndex)
+
     const currentDom = reconcile(
       parentDom,
-      oldIndex !== -1 ? oldChildren[oldIndex] : null,
+      isOldIndexExist ? oldChildren[oldIndex] : null,
       newChildren[i],
-      oldIndex !== -1 ? oldDoms[oldIndex] : null,
+      isOldIndexExist ? oldDoms[oldIndex] : null,
       nextDom
     );
 
+    if (isOldIndexExist) usedOldIndexes.add(oldIndex)
     nextDom = currentDom;
   }
   return newChildren;
@@ -63,20 +67,26 @@ const mapOldChildren = (oldChildren) => {
   const oldChildrenMap = new Map();
   oldChildren.forEach((child, index) => {
     if (!isTextElement(child) && child.key !== null)
-      oldChildrenMap.set(child.key, {
-        element: child,
-        index,
-      });
+      oldChildrenMap.set(child.key, index)
   });
   return oldChildrenMap;
 };
 
-const findOldIndex = (newChild, oldChildrenMap) => {
-  if (isTextElement(newChild) || newChild.key === null) {
-    return -1;
+const findOldIndex = (newChild, newIndex, oldChildren, oldChildrenMap) => {
+  if (isTextElement(newChild)) {
+    const oldChild = oldChildren[newIndex]
+    return isTextElement(oldChild) ? newIndex : -1
   }
 
-  return oldChildrenMap.get(newChild.key)?.index ?? -1;
+  if (newChild.key !== null) {
+    return oldChildrenMap.get(newChild.key) ?? -1;
+  }
+
+  if (oldChild && !isTextElement(oldChild) && oldChild.key === null && oldChild.type === newChild.type) {
+    return newIndex
+  }
+
+  return -1
 };
 
 const updateProps = (dom, oldProps, newProps) => {
@@ -133,7 +143,7 @@ const reconcile = (parentDom, currentElement, newElement, currentDom, nextDom) =
 
   if (newElement === null) {
     parentDom.removeChild(currentDom);
-    return nextDom;
+    return null;
   }
 
   if (isTextElement(currentElement) && isTextElement(newElement)) {
@@ -173,10 +183,12 @@ const reconcile = (parentDom, currentElement, newElement, currentDom, nextDom) =
 };
 
 let currentElement = null;
+let currentDom = null;
 const render = (element, container) => {
   const resolvedElement = resolveElement(element);
 
-  currentElement = reconcile(container, currentElement, resolvedElement, null, null);
+  currentDom = reconcile(container, currentElement, resolvedElement, currentDom, null);
+  currentElement = resolvedElement;
 };
 
 let reversed = false;
@@ -184,10 +196,11 @@ let reversed = false;
 const App = () =>
   createElement(
     "div",
-    null,
+    { key: 'div' },
     createElement(
       "button",
       {
+        key: 'button',
         onClick: () => {
           reversed = !reversed;
           render(createElement(App, null), react);
@@ -197,7 +210,7 @@ const App = () =>
     ),
     createElement(
       "ul",
-      null,
+      { key: "ul" },
       ...(reversed
         ? [
           createElement("li", { key: "C" }, "C"),
